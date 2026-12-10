@@ -1,0 +1,4 @@
+pywebview>=5.0
+pillow>=10.0
+pyserial>=3.5
+cryptography>=42.0

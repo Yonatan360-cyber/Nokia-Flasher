@@ -1,0 +1,197 @@
+{
+ "app_title": "Nokia Flash Studio",
+ "app_subtitle": "צריבת נוקיה בקליק — בלי שום ידע טכני",
+ "author_credit": "Built by Yosef Yitzchak Cohen",
+ "models": [
+  {
+   "id": "nokia_3210_2024",
+   "name": "Nokia 3210 (2024)",
+   "hebrew_name": "נוקיה 3210 (דגם 2024)",
+   "ta_codes": [
+    "TA-1618",
+    "TA-1615"
+   ],
+   "year": 2024,
+   "family": "2024",
+   "base_pac": "base_2024_3210.pac",
+   "fw_version": "11.00.17.00",
+   "usb_type": "USB-C",
+   "has_camera": true,
+   "has_cloud": true,
+   "has_zmanim": false,
+   "boot_key": "star",
+   "boot_key_label": "מקש כוכבית (*)",
+   "boot_key_hint": "החזק את מקש הכוכבית (*) לחוץ ברציפות בזמן חיבור כבל ה-USB-C",
+   "visual_hint": "שקע USB-C • מצלמה אחורית מעוגלת במרכז (עיצוב רטרו 3210)",
+   "badge": "פופולרי 2024",
+   "has_cloud_phone": true
+  },
+  {
+   "id": "nokia_235_2024",
+   "name": "Nokia 235 (2024)",
+   "hebrew_name": "נוקיה 235 (דגם 2024)",
+   "ta_codes": [
+    "TA-1614"
+   ],
+   "year": 2024,
+   "family": "2024",
+   "base_pac": "base_2024_3210.pac",
+   "fw_version": "11.00.17.00",
+   "usb_type": "USB-C",
+   "has_camera": true,
+   "has_cloud": true,
+   "has_zmanim": false,
+   "boot_key": "star",
+   "boot_key_label": "מקש כוכבית (*)",
+   "boot_key_hint": "החזק את מקש הכוכבית (*) לחוץ ברציפות בזמן חיבור כבל ה-USB-C",
+   "visual_hint": "שקע USB-C • מצלמה אחורית + פלאש בגב המכשיר",
+   "badge": "סדרת 2024",
+   "has_cloud_phone": true
+  },
+  {
+   "id": "nokia_215_2024",
+   "name": "Nokia 215 (2024)",
+   "hebrew_name": "נוקיה 215 (דגם 2024)",
+   "ta_codes": [
+    "TA-1619",
+    "TA-1617"
+   ],
+   "year": 2024,
+   "family": "2024",
+   "base_pac": "base_2024_3210.pac",
+   "fw_version": "11.00.17.00",
+   "usb_type": "USB-C",
+   "has_camera": false,
+   "has_cloud": true,
+   "has_zmanim": false,
+   "boot_key": "star",
+   "boot_key_label": "מקש כוכבית (*)",
+   "boot_key_hint": "החזק את מקש הכוכבית (*) לחוץ ברציפות בזמן חיבור כבל ה-USB-C",
+   "visual_hint": "שקע USB-C • ללא מצלמה אחורית (מותאם ללא מצלמה/גלריה)",
+   "badge": "2024 ללא מצלמה",
+   "has_cloud_phone": true
+  },
+  {
+   "id": "nokia_225_2020",
+   "name": "Nokia 225 (2020)",
+   "hebrew_name": "נוקיה 225 (דגם 2020)",
+   "ta_codes": [
+    "TA-1282",
+    "TA-1316",
+    "TA-1279",
+    "TA-1321",
+    "TA-1296"
+   ],
+   "year": 2020,
+   "family": "2020",
+   "base_pac": "base_2020_v13.pac",
+   "fw_version": "13.00.17.00 (V13 — T9 תקין)",
+   "usb_type": "Micro-USB",
+   "has_camera": true,
+   "has_cloud": false,
+   "has_zmanim": true,
+   "boot_key": "top_left",
+   "boot_key_label": "המקש השמאלי העליון",
+   "boot_key_hint": "החזק את מקש הבחירה השמאלי העליון (מתחת למסך) לחוץ בזמן חיבור ה-Micro-USB",
+   "visual_hint": "שקע Micro-USB ישן • עם מצלמה אחורית • כולל חיפוש T9 וזמני היום",
+   "badge": "קלאסי V13",
+   "has_cloud_phone": false
+  },
+  {
+   "id": "nokia_215_2020",
+   "name": "Nokia 215 (2020)",
+   "hebrew_name": "נוקיה 215 (דגם 2020)",
+   "ta_codes": [
+    "TA-1284",
+    "TA-1308",
+    "TA-1272",
+    "TA-1276",
+    "TA-1281",
+    "TA-1274",
+    "TA-1280"
+   ],
+   "year": 2020,
+   "family": "2020",
+   "base_pac": "base_2020_v13.pac",
+   "fw_version": "13.00.17.00 (V13 — T9 תקין)",
+   "usb_type": "Micro-USB",
+   "has_camera": false,
+   "has_cloud": false,
+   "has_zmanim": true,
+   "boot_key": "top_left",
+   "boot_key_label": "המקש השמאלי העליון",
+   "boot_key_hint": "החזק את מקש הבחירה השמאלי העליון (מתחת למסך) לחוץ בזמן חיבור ה-Micro-USB",
+   "visual_hint": "שקע Micro-USB ישן • ללא מצלמה אחורית • כולל חיפוש T9 וזמני היום",
+   "badge": "2020 ללא מצלמה",
+   "has_cloud_phone": false
+  }
+ ],
+ "presets": {
+  "kosher": {
+   "title": "כשרה מהודרת",
+   "subtitle": "תומך-כשר מחמיר — נקי, בטוח וללא הסחות דעת",
+   "badge": "הכי שמורה",
+   "features": {
+    "browser_icon": false,
+    "internet_zero": false,
+    "cloud_apps": false,
+    "facebook": false,
+    "sms": true,
+    "files": false,
+    "music": true,
+    "video": false,
+    "radio": false,
+    "camera_gallery": false,
+    "snake": false,
+    "other_games": false,
+    "shortcuts": false,
+    "zmanim": true,
+    "cloud_phone": false
+   }
+  },
+  "balanced": {
+   "title": "אופליין מורחבת",
+   "subtitle": "בלי אינטרנט, פייסבוק וענן — כן רדיו, סייר קבצים, סנייק ומדיה",
+   "badge": "מאוזנת",
+   "features": {
+    "browser_icon": false,
+    "internet_zero": false,
+    "cloud_apps": false,
+    "facebook": false,
+    "sms": true,
+    "files": true,
+    "music": true,
+    "video": true,
+    "radio": true,
+    "camera_gallery": true,
+    "snake": true,
+    "other_games": false,
+    "shortcuts": true,
+    "zmanim": true,
+    "cloud_phone": false
+   }
+  },
+  "full": {
+   "title": "פרוצה לחלוטין",
+   "subtitle": "כמו מהמפעל + עברית מלאה — אינטרנט, ענן, פייסבוק, משחקים והכול פתוח",
+   "badge": "הכול פתוח",
+   "features": {
+    "browser_icon": true,
+    "internet_zero": true,
+    "cloud_apps": true,
+    "facebook": true,
+    "sms": true,
+    "files": true,
+    "music": true,
+    "video": true,
+    "radio": true,
+    "camera_gallery": true,
+    "snake": true,
+    "other_games": true,
+    "shortcuts": true,
+    "zmanim": true,
+    "cloud_phone": true
+   }
+  }
+ }
+}

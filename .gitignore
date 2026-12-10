@@ -1,0 +1,12 @@
+build/
+dist/
+*.log
+_re_tmp/
+threads/
+recovered/
+*.pyc
+__pycache__/
+_gh.py
+_wp.bin
+*.exe
+NokiaFlashPro.spec.bak
