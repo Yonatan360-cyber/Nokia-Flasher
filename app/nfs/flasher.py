@@ -9,14 +9,17 @@ from pathlib import Path
 
 _PCT = re.compile(r"(\d{1,3})\s*%")
 _IMEI = re.compile(r"IMEI[^0-9A-Fa-f]*([0-9A-Fa-f]{14,16})")
+_DUT_COUNTDOWN = re.compile(r"Please connect the DUT in\s*(\d+)\s*s", re.IGNORECASE)
+_DUT_TIMEOUT = re.compile(r"Connect DUT timeout", re.IGNORECASE)
+_DOWNLOAD_RESULT = re.compile(r"Download Result\s*=\s*(\w+)", re.IGNORECASE)
 _PASS = re.compile(r"\b(pass|success|done|finished)\b", re.IGNORECASE)
 _FAIL = re.compile(r"\b(fail|failed|error|timeout)\b", re.IGNORECASE)
 
 STAGE_LABELS = {
     "building": "בונה ומאמת קובץ גירסה מותאם אישית...",
     "loading_pac": "טוען קובץ גירסה...",
-    "waiting_device": "ממתין לחיבור המכשיר...",
-    "connected": "המכשיר זוהה — מתחיל צריבה...",
+    "waiting_device": "ממתין לחיבור הנוקיה בכבל USB...",
+    "connected": "המכשיר זוהה",
     "flashing": "צורב גירסה...",
     "success": "הצריבה הושלמה בהצלחה!",
     "error": "הצריבה נכשלה.",
@@ -64,7 +67,7 @@ class NokiaFlasher:
               preserve_contacts: bool = True) -> dict:
         self._cancel.clear()
         started = time.time()
-        cmd = [str(loader), "-pac", str(pac_path), "-Timeout", "600", "-Reset"]
+        cmd = [str(loader), "-pac", str(pac_path), "-Timeout", "300000", "-Reset"]
         if not preserve_contacts:
             cmd.append("-EraseUserNV")
 
@@ -85,7 +88,9 @@ class NokiaFlasher:
             self._proc = proc
 
         progress = 2
-        saw_device = False
+        phase = "loading"          # loading -> waiting -> flashing
+        saw_timeout = False
+        download_result = None
         try:
             assert proc.stdout is not None
             for raw in proc.stdout:
@@ -99,18 +104,49 @@ class NokiaFlasher:
                 m = _IMEI.search(line)
                 if m:
                     self.imei = m.group(1)
+
+                # DUT connection countdown: "Please connect the DUT in Ns"
+                cm = _DUT_COUNTDOWN.search(line)
+                if cm:
+                    phase = "waiting"
+                    secs = int(cm.group(1))
+                    label = f"ממתין לחיבור הנוקיה בכבל USB ({secs} שניות)..."
+                    self._state("waiting_device", progress, label=label)
+                    continue
+
+                # DUT timeout -> clear error
+                if _DUT_TIMEOUT.search(line):
+                    saw_timeout = True
+                    self._state("error", progress,
+                                label="המכשיר לא זוהה. חבר את הנוקיה בכבל USB והפעל את הצריבה מחדש.")
+                    continue
+
+                # Download result
+                drm = _DOWNLOAD_RESULT.search(line)
+                if drm:
+                    download_result = drm.group(1).lower()
+                    continue
+
+                # Loading packet progress
+                if "Loading packet progress" in line:
+                    pct = _PCT.search(line)
+                    if pct:
+                        progress = max(progress, min(99, int(pct.group(1))))
+                        if phase == "loading":
+                            self._state("loading_pac", progress)
+                    continue
+
+                # Generic percentage (flashing phase)
                 pct = _PCT.search(line)
-                if pct:
+                if pct and phase in ("waiting", "flashing"):
+                    phase = "flashing"
                     progress = max(progress, min(99, int(pct.group(1))))
-                    if not saw_device:
-                        saw_device = True
-                        self._state("connected", progress)
-                    else:
-                        self._state("flashing", progress)
-                elif "wait" in line.lower() and not saw_device:
-                    self._state("waiting_device", progress)
-                elif _FAIL.search(line) and not _PASS.search(line):
+                    self._state("connected" if progress < 5 else "flashing", progress)
+                    continue
+
+                if _FAIL.search(line) and not _PASS.search(line) and phase != "waiting":
                     self._log("[FLASH] שורה חשודה: " + line)
+
             proc.wait(timeout=900)
         except subprocess.TimeoutExpired:
             self.cancel()
@@ -124,6 +160,18 @@ class NokiaFlasher:
             return {"ok": False, "cancelled": True}
 
         code = proc.returncode
+        # Determine success/failure
+        if saw_timeout:
+            self._state("error", progress, elapsed=elapsed,
+                        label="המכשיר לא זוהה. חבר את הנוקיה בכבל USB והפעל את הצריבה מחדש.")
+            return {"ok": False, "error": "Connect DUT timeout"}
+        if download_result is not None:
+            if download_result in ("passed", "success", "pass"):
+                self._state("success", 100, elapsed=elapsed, imei=self.imei)
+                return {"ok": True, "elapsed": elapsed, "imei": self.imei}
+            self._state("error", progress, elapsed=elapsed,
+                        label=f"הצריבה נכשלה ({download_result}). בדוק את החיבור ונסה שוב.")
+            return {"ok": False, "code": code, "result": download_result}
         if code == 0:
             self._state("success", 100, elapsed=elapsed, imei=self.imei)
             return {"ok": True, "elapsed": elapsed, "imei": self.imei}

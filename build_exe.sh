@@ -25,6 +25,11 @@ python -m PyInstaller --noconfirm --windowed --onefile --name NokiaFlashPro \
   --hidden-import nfs.runtime \
   --hidden-import nfs.security_core \
   --hidden-import nfs.sres \
+  --hidden-import nfs.media_embed \
+  --paths app/nfs \
+  --hidden-import sprd_abm \
+  --hidden-import sres_pack \
+  --hidden-import sjpg_wrap \
   --collect-all webview \
   app/main.py
 # Copy result to Downloads

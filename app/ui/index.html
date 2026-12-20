@@ -3071,17 +3071,35 @@ body.light-theme .cicon-thumb { background: #FFFFFF; border-color: #E2E8F0; }
             renderList();
           }
 
+          function selectedModelFamily() {
+            try {
+              if (typeof STATE === 'undefined' || !STATE.initData || !STATE.selectedModelId) return '';
+              var m = (STATE.initData.models || []).find(function (x) { return x.id === STATE.selectedModelId; });
+              return m ? (m.family || '') : '';
+            } catch (e) { return ''; }
+          }
+
           function fillSources(sources) {
             var sel = $('fwSourceSelect');
             if (!sel) return;
             sel.innerHTML = '';
+            var fam = selectedModelFamily();
             (sources || []).forEach(function (s) {
               var opt = document.createElement('option');
               opt.value = s.id;
+              opt.setAttribute('data-family', s.family || '');
               var kind = s.kind === 'images' ? 'תמונות גירסה' : (s.kind === 'vault' ? 'כספת מוצפנת' : 'קובץ PAC');
               opt.textContent = s.name + ' — ' + kind + ' — ' + mb(s.size || 0);
               sel.appendChild(opt);
             });
+            if (fam) {
+              for (var i = 0; i < sel.options.length; i++) {
+                if (sel.options[i].getAttribute('data-family') === fam) {
+                  sel.selectedIndex = i;
+                  break;
+                }
+              }
+            }
           }
 
           async function loadSources() {
@@ -3107,6 +3125,11 @@ body.light-theme .cicon-thumb { background: #FFFFFF; border-color: #E2E8F0; }
               var sel = $('fwSourceSelect');
               var sourceId = sel ? sel.value : '';
               if (!sourceId) { status('אין מקור קושחה זמין.', 'err'); return; }
+              var fam = selectedModelFamily();
+              var opt = sel && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex] : null;
+              var sfam = opt ? opt.getAttribute('data-family') : '';
+              if (!fam) { status('בחר דגם קודם, ואז בנה קושחה.', 'err'); return; }
+              if (sfam && sfam !== fam) { status('המקור שנבחר שייך למשפחת ' + sfam + ', אבל הדגם שייך למשפחת ' + fam + '. בחר את המקור המתאים.', 'err'); return; }
               status('בונה קושחה... זה יכול לקחת דקה.');
               build.disabled = true;
               var modelId = (typeof STATE !== 'undefined' && STATE.selectedModelId) ? STATE.selectedModelId : '';
@@ -3139,6 +3162,9 @@ body.light-theme .cicon-thumb { background: #FFFFFF; border-color: #E2E8F0; }
             bind();
             loadSources();
             refresh();
+            var _fwSel = $('fwSourceSelect');
+            if (_fwSel) _fwSel.addEventListener('focus', function () { loadSources(); });
+            window.addEventListener('nfs-model-changed', function () { loadSources(); });
           });
         })();
         </script>

@@ -3,14 +3,14 @@ from PyInstaller.utils.hooks import collect_all
 
 datas = [('app/ui', 'ui'), ('app/data', 'data'), ('app/assets', 'assets'), ('app/firmware', 'firmware'), ('app/tools', 'tools'), ('app/drivers', 'drivers')]
 binaries = []
-hiddenimports = ['webview', 'nfs', 'nfs.api', 'nfs.compat', 'nfs.config', 'nfs.driver_manager', 'nfs.flasher', 'nfs.image_utils', 'nfs.library', 'nfs.local_server', 'nfs.pac_builder', 'nfs.pac_container', 'nfs.remote_guard', 'nfs.runtime', 'nfs.security_core', 'nfs.sres']
+hiddenimports = ['webview', 'nfs', 'nfs.api', 'nfs.compat', 'nfs.config', 'nfs.driver_manager', 'nfs.flasher', 'nfs.image_utils', 'nfs.library', 'nfs.local_server', 'nfs.pac_builder', 'nfs.pac_container', 'nfs.remote_guard', 'nfs.runtime', 'nfs.security_core', 'nfs.sres', 'nfs.media_embed', 'sprd_abm', 'sres_pack', 'sjpg_wrap']
 tmp_ret = collect_all('webview')
 datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
 
 
 a = Analysis(
     ['app\\main.py'],
-    pathex=[],
+    pathex=['app/nfs'],
     binaries=binaries,
     datas=datas,
     hiddenimports=hiddenimports,

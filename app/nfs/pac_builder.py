@@ -20,7 +20,7 @@ import tempfile
 from pathlib import Path
 
 from . import config
-from .security_core import core
+from .security_core import VaultError, core
 
 WORK_PREFIX = "nfs_test_v3_"
 
@@ -73,16 +73,19 @@ def resolve_vault(model_cfg: dict) -> Path:
 
 
 def prepare_work_dir(loader_tools: Path, work: Path) -> Path:
-    """Give the loader a private ImageFiles folder so builds never collide."""
+    """Prepare a clean work folder for the loader.
+
+    The loader unpacks the PAC itself; it does not need copies of old
+    ImageFiles folders.  Only the small Setting folder is copied so the
+    loader uses the same options as the tools folder.
+    """
     images = work / "ImageFiles"
-    src = loader_tools / "ImageFiles"
-    if src.exists():
-        shutil.copytree(src, images, dirs_exist_ok=True)
+    images.mkdir(parents=True, exist_ok=True)
     for sub in ("Log", "Setting"):
         target = work / sub
         target.mkdir(parents=True, exist_ok=True)
         s = loader_tools / sub
-        if s.exists():
+        if s.exists() and sub == "Setting":
             shutil.copytree(s, target, dirs_exist_ok=True)
     return images
 
@@ -94,39 +97,87 @@ class BuildError(Exception):
 IMAGES_ROOT = config.TOOLS_DIR / "ImageFiles"
 
 
+# The firmware base for each model family is stored as unpacked images.
+# The 2020 base (v13) and the 2024 base are the only two real bases shipped
+# with the app; the other _DLFiles_* folders are leftovers from old runs.
+FAMILY_BASE_IMAGES = {
+    "2020": "_DLFiles_3DFC_387D72D_0",
+    "2024": "_DLFiles_10D4_145F262_0",
+}
+
+
+def _folder_family(folder: Path) -> str:
+    """Detect the family of an ImageFiles folder from its PackInfo.csv."""
+    info = folder / "PackInfo.csv"
+    if not info.exists():
+        return ""
+    try:
+        text = info.read_text(encoding="utf-8", errors="ignore").replace("\x00", "")
+    except OSError:
+        return ""
+    name = folder.name
+    if name in FAMILY_BASE_IMAGES.values():
+        for fam, base in FAMILY_BASE_IMAGES.items():
+            if base == name:
+                return fam
+    version = ""
+    for line in text.splitlines():
+        if line.strip().lower().startswith("productversion"):
+            version = line.split(",", 1)[1].strip() if "," in line else ""
+            break
+    if version.upper() == "NFS_REBUILD":
+        return "2024"
+    if version == "13" or "(2020)" in version:
+        return "2020"
+    return ""
+
+
+def images_for_family(family: str) -> Path | None:
+    """Return the ImageFiles folder that holds the base firmware for a family."""
+    family = str(family or "")
+    if not IMAGES_ROOT.exists():
+        return None
+    preferred = FAMILY_BASE_IMAGES.get(family)
+    if preferred and (IMAGES_ROOT / preferred / "FileList.ini").exists():
+        return IMAGES_ROOT / preferred
+    for folder in sorted(IMAGES_ROOT.glob("_DLFiles_*")):
+        if (folder / "FileList.ini").exists() and _folder_family(folder) == family:
+            return folder
+    return None
+
+
+def canonical_images() -> list[Path]:
+    """The two real base image folders (2024 and 2020)."""
+    out: list[Path] = []
+    for fam in ("2024", "2020"):
+        folder = images_for_family(fam)
+        if folder is not None:
+            out.append(folder)
+    return out
+
+
 def list_sources() -> list[dict]:
     """Every base firmware the user can build from."""
     out: list[dict] = []
-    if config.FIRMWARE_DIR.exists():
-        for item in sorted(config.FIRMWARE_DIR.iterdir()):
-            suffix = item.suffix.lower()
-            if suffix not in (".nfs2", ".pac") or not item.is_file():
-                continue
-            family = "2024" if "2024" in item.name else ("2020" if "2020" in item.name else "")
-            out.append({
-                "id": f"vault:{item.stem}",
-                "kind": "vault" if suffix == ".nfs2" else "pac",
-                "name": item.name,
-                "family": family,
-                "size": item.stat().st_size,
-            })
-    if IMAGES_ROOT.exists():
-        for folder in sorted(IMAGES_ROOT.glob("_DLFiles_*")):
-            total = 0
-            for item in folder.glob("*"):
-                if item.is_file():
-                    try:
-                        total += item.stat().st_size
-                    except OSError:
-                        pass
-            out.append({
-                "id": f"images:{folder.name}",
-                "kind": "images",
-                "name": folder.name,
-                "family": "",
-                "size": total,
-                "ready": (folder / "FileList.ini").exists(),
-            })
+    for folder in canonical_images():
+        fam = _folder_family(folder)
+        total = 0
+        for item in folder.glob("*"):
+            if item.is_file():
+                try:
+                    total += item.stat().st_size
+                except OSError:
+                    pass
+        out.append({
+            "id": f"images:{folder.name}",
+            "kind": "images",
+            "name": f"קושחת בסיס {fam} ({folder.name})",
+            "base_name": folder.name,
+            "family": fam,
+            "size": total,
+            "ready": (folder / "FileList.ini").exists(),
+            "canonical": True,
+        })
     return out
 
 
@@ -191,6 +242,12 @@ def pack_from_images(folder: Path, out_path: Path) -> Path:
         blob = harden_xml_text(xml.read_text(encoding="utf-8", errors="ignore")).encode("utf-8")
         pkg.entries.append(pc.PacEntry(file_id=xml.stem.upper(), name=xml.name,
                                        data=blob, type=pc.TYPE_XML, flash_use=1))
+
+    # The loader reads the PAC XML configuration only when the XML entry is
+    # the last entry of the packet.  Keep the XML entry last.
+    xml_entries = [e for e in pkg.entries if e.type == pc.TYPE_XML]
+    other_entries = [e for e in pkg.entries if e.type != pc.TYPE_XML]
+    pkg.entries = other_entries + xml_entries
 
     pc.write_pac(pkg, out_path)
     problems = pc.verify_pac(out_path)
@@ -260,14 +317,44 @@ def resolve_source(source_id: str) -> tuple[str, Path]:
 def build(model_cfg: dict, features: dict, cfg: dict, loader_tools: Path,
           save_copy_only: bool = False) -> dict:
     source_id = cfg.get("source_id", "")
+    family = str(model_cfg.get("family", "") or "")
+    warnings: list[str] = []
+    kind = ""
+    source: Path | None = None
     if source_id:
         kind, source = resolve_source(source_id)
-    else:
-        # No source chosen: build offline from the bundled ImageFiles (no vault key needed).
-        imgs = sorted((config.TOOLS_DIR / "ImageFiles").glob("_DLFiles_*"))
-        if not imgs:
-            raise BuildError("אין חבילת קושחה זמינה (ImageFiles).")
-        kind, source = "images", imgs[0]
+        src_family = _folder_family(source) if kind == "images" else ""
+        if src_family and family and src_family != family:
+            raise BuildError(
+                f"מקור הקושחה שייך למשפחת {src_family}, אבל הדגם "
+                f"{model_cfg.get('name', model_cfg.get('id', ''))} שייך למשפחת {family}."
+            )
+        if kind == "vault":
+            try:
+                pac_bytes = core.decrypt_vault(source, allow_dev_pac=False)
+            except VaultError:
+                # Encrypted vault cannot be opened offline: use the unpacked
+                # base firmware of the same family instead.
+                folder = images_for_family(family)
+                if folder is None:
+                    raise
+                warnings.append(
+                    "הכספת המוצפנת לא ניתנת לפענוח במצב לא מקוון — "
+                    f"נעשה שימוש בקושחת הבסיס למשפחת {family}."
+                )
+                kind, source = "images", folder
+    if kind == "":
+        # No source chosen: use the base firmware of the selected model family.
+        folder = images_for_family(family)
+        if folder is None:
+            imgs = sorted((config.TOOLS_DIR / "ImageFiles").glob("_DLFiles_*"))
+            if not imgs:
+                raise BuildError("אין חבילת קושחה זמינה (ImageFiles).")
+            folder = imgs[0]
+        kind, source = "images", folder
+    src_family = _folder_family(source) if kind == "images" else ""
+    if src_family:
+        warnings.append(f"קושחת בסיס: משפחת {src_family} ({source.name}).")
 
     work = new_work_dir()
     pac_path = work / f"{model_cfg['id']}.pac"
@@ -288,7 +375,6 @@ def build(model_cfg: dict, features: dict, cfg: dict, loader_tools: Path,
         if harden_umx9117(xml):
             hardened.append(xml.name)
 
-    warnings: list[str] = []
     active = [k for k, v in (features or {}).items() if v]
     if active:
         warnings.append(

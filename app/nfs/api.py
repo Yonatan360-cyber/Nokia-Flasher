@@ -153,14 +153,15 @@ class Api:
     # -- texts -----------------------------------------------------------
     def get_firmware_strings(self, model_id: str) -> dict:
         model = config.find_model(model_id) or {}
-        # Locate an mmi_res container shipped with the tools.
+        # Locate the mmi_res container of this model's firmware family.
         mmi_path = None
         try:
-            for folder in sorted((config.TOOLS_DIR / "ImageFiles").glob("_DLFiles_*")):
-                for cand in folder.glob("mmi_res_*.bin"):
+            folder = pac_builder.images_for_family(model.get("family", ""))
+            if folder is None:
+                folder = pac_builder.images_for_family("2024")
+            if folder is not None:
+                for cand in sorted(folder.glob("mmi_res_*.bin")):
                     mmi_path = cand
-                    break
-                if mmi_path:
                     break
         except OSError:
             mmi_path = None
@@ -253,6 +254,18 @@ class Api:
         model = config.find_model(cfg.get("model_id"))
         if not model:
             return {"ok": False, "error": "דגם לא נמצא."}
+        source_id = cfg.get("source_id") or ""
+        if source_id:
+            try:
+                kind, source = pac_builder.resolve_source(source_id)
+            except Exception as exc:
+                return {"ok": False, "error": str(exc)}
+            if kind == "images":
+                src_family = pac_builder._folder_family(source)
+                fam = str(model.get("family", "") or "")
+                if src_family and fam and src_family != fam:
+                    return {"ok": False,
+                            "error": f"מקור הקושחה שייך למשפחת {src_family}, אבל הדגם שייך למשפחת {fam}."}
         self._flash_thread = threading.Thread(
             target=self._build_and_flash, args=(model, cfg), daemon=True)
         self._flash_thread.start()
@@ -285,9 +298,10 @@ class Api:
         work_dir: Path = result["work_dir"]
 
         saved = None
+        src_tag = (cfg.get('source_id') or '').split(':')[-1] or f"base{model.get('family', '')}"
         try:
             saved = library.save(pac_path, {
-                "name": f"{model['id']}_{cfg.get('source_id', '').split(':')[-1]}.pac",
+                "name": f"{model['id']}_{src_tag}.pac",
                 "model_id": model["id"],
                 "family": model.get("family", ""),
                 "source": cfg.get("source_id", ""),
@@ -344,13 +358,28 @@ class Api:
             return {"ok": False, "cancelled": True}
         path = Path(files if isinstance(files, str) else files[0])
         try:
-            size = path.stat().st_size
             name = path.name
-            if path.suffix.lower() == ".pac":
-                pkg = pac_container.read_pac(path)
-                name = pkg.product or path.stem
-            record = library.save(path, {"name": path.name, "source": str(path), "note": name})
+            source_path = path
+            if path.suffix.lower() == ".nfs2":
+                # Encrypted NFS2 vault: the loader can only flash an open PAC.
+                blob = core.decrypt_vault(path, allow_dev_pac=False)
+                tmp = pac_builder.new_work_dir() / (path.stem + ".pac")
+                tmp.write_bytes(blob)
+                pac_container.read_pac(tmp)
+                record = library.save(tmp, {"name": path.stem + ".pac", "source": str(path),
+                                            "note": name})
+                tmp.unlink(missing_ok=True)
+                return {"ok": True, "item": record}
+            pkg = pac_container.read_pac(path)
+            name = pkg.product or path.stem
+            problems = pac_container.verify_pac(path)
+            if problems:
+                return {"ok": False, "error": "הקובץ לא תקין: " + "; ".join(problems)}
+            record = library.save(source_path, {"name": path.name, "source": str(path), "note": name})
             return {"ok": True, "item": record}
+        except VaultError:
+            return {"ok": False,
+                    "error": "זו כספת NFS2 מוצפנת. אי אפשר לפענח אותה במצב לא מקוון — הורד קובץ PAC פתוח."}
         except Exception as exc:
             return {"ok": False, "error": f"הקובץ לא תקין: {exc}"}
 
@@ -359,8 +388,11 @@ class Api:
         try:
             rt = runtime.mirror_runtime()
             result = pac_builder.build(model, {}, {"source_id": source_id}, Path(rt["tools"]))
+            kind, src_path = pac_builder.resolve_source(source_id)
+            src_family = pac_builder._folder_family(src_path) if kind == "images" else model.get("family", "")
+            save_name = f"base_{src_family}.pac" if src_family else f"{source_id.split(':')[-1]}.pac"
             record = library.save(result["pac_path"], {
-                "name": f"{source_id.split(':')[-1]}.pac",
+                "name": save_name,
                 "model_id": model.get("id", ""),
                 "family": model.get("family", ""),
                 "source": source_id,

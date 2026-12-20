@@ -872,6 +872,9 @@ function selectModel(_0x2b4844) {
   document.getElementById("step1Hint").innerHTML = _0x1157de ? "נבחר: <strong class=\"text-cyan\">" + _0x1157de.hebrew_name + "</strong> (" + _0x1157de.visual_hint + ")" : "בחר דגם כדי להמשיך לשלב הבא";
   applyPreset(STATE.selectedPreset, false);
   appendLog("[MODEL] Selected " + _0x1157de.name + " (" + _0x1157de.ta_codes.join("/") + ") | BootKey=" + _0x1157de.boot_key);
+  try {
+    window.dispatchEvent(new CustomEvent("nfs-model-changed"));
+  } catch (_0x5e01c1) {}
 }
 function enforceRemoteFeatureLimits() {
   const _0xea1834 = STATE.remoteFeatures;
@@ -1247,8 +1250,19 @@ async function executeBuildOrFlash(_0x1a804c) {
   document.getElementById("flashResultBox").classList.add("hidden");
   document.getElementById("btnCancelFlash").classList.remove("hidden");
   const _0x3cafb1 = STATE.remoteFeatures.allow_google_icons ? STATE.iconPack : "original";
+  let _0x5e02source = "";
+  try {
+    const _0x5e02sel = document.getElementById("fwSourceSelect");
+    if (_0x5e02sel && _0x5e02sel.selectedIndex >= 0) {
+      const _0x5e02opt = _0x5e02sel.options[_0x5e02sel.selectedIndex];
+      if (_0x5e02opt && _0x5e02opt.getAttribute("data-family") === _0x89b166.family) {
+        _0x5e02source = _0x5e02sel.value;
+      }
+    }
+  } catch (_0x5e02e) {}
   const _0x37c80a = await window.pywebview.api.start_build_and_flash({
     model_id: _0x89b166.id,
+    source_id: _0x5e02source,
     features: STATE.features,
     is_custom: STATE.isCustom,
     icon_pack: _0x3cafb1,
